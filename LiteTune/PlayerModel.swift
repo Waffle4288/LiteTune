@@ -74,7 +74,10 @@ final class PlayerModel: ObservableObject {
     // MARK: Controls
 
     func togglePlay() {
-        guard var s = state else { openDevicePicker(); return }
+        guard var s = state else {
+            run(wake: "") { try await self.api.resume() }
+            return
+        }
         let wasPlaying = s.is_playing
         s.progress_ms = progress(at: Date())
         s.is_playing.toggle()
@@ -170,22 +173,41 @@ final class PlayerModel: ObservableObject {
     /// Spotify is started on this iPhone with that song, and the exact command is retried when you return.
     private func run(wake: String? = nil, _ action: @escaping () async throws -> Void) {
         Task {
+            // For play requests, check first whether any Spotify device is awake.
+            // If none is, start Spotify on this iPhone right away instead of waiting for an error.
+            if let uri = wake, let devices = try? await api.devices(), !devices.contains(where: \.is_active) {
+                startSpotify(uri, then: action)
+                return
+            }
             do {
                 try await action()
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 await refresh()
-            } catch APIError.http(404, _) {
-                if let uri = wake, let wakeSpotify {
-                    pendingAction = action
-                    pendingSince = Date()
-                    wakeSpotify(uri)
-                } else {
-                    openDevicePicker()
-                }
             } catch {
-                errorMessage = error.localizedDescription
-                await refresh()
+                if let uri = wake {
+                    startSpotify(uri, then: action)
+                } else if case APIError.http(404, _) = error {
+                    openDevicePicker()
+                } else {
+                    errorMessage = error.localizedDescription
+                    await refresh()
+                }
             }
+        }
+    }
+
+    private func startSpotify(_ uri: String, then action: @escaping () async throws -> Void) {
+        pendingAction = action
+        pendingSince = Date()
+        startSpotifyHere(uri)
+    }
+
+    /// Opens Spotify on this iPhone (with the given song, or your last one).
+    func startSpotifyHere(_ uri: String = "") {
+        if let wakeSpotify {
+            wakeSpotify(uri)
+        } else if let url = URL(string: "spotify:") {
+            UIApplication.shared.open(url)
         }
     }
 

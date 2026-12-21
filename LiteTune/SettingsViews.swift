@@ -158,8 +158,9 @@ struct DevicePickerView: View {
                 }
 
                 Section {
-                    Button("Open Spotify on this iPhone") {
-                        if let url = URL(string: "spotify:") { openURL(url) }
+                    Button("Start Spotify on this iPhone") {
+                        player.startSpotifyHere()
+                        dismiss()
                     }
                 }
             }

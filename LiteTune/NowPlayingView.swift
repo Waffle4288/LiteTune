@@ -140,10 +140,8 @@ struct NowPlayingView: View {
                 .foregroundStyle(.secondary)
             Button("Choose a device") { player.openDevicePicker() }
                 .buttonStyle(.borderedProminent)
-            Button("Open Spotify on this iPhone") {
-                if let url = URL(string: "spotify:") { openURL(url) }
-            }
-            .buttonStyle(.bordered)
+            Button("Start Spotify on this iPhone") { player.startSpotifyHere() }
+                .buttonStyle(.bordered)
         }
     }
 }
