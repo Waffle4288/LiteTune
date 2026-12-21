@@ -3,12 +3,18 @@ options:
   bundleIdPrefix: com.robertp
   deploymentTarget:
     iOS: "16.0"
+packages:
+  SpotifyiOS:
+    url: https://github.com/spotify/ios-sdk
+    exactVersion: 5.0.1
 targets:
   LiteTune:
     type: application
     platform: iOS
     sources:
       - LiteTune
+    dependencies:
+      - package: SpotifyiOS
     scheme:
       gatherCoverageData: false
     info:
@@ -29,6 +35,7 @@ targets:
               - litetune
         LSApplicationQueriesSchemes:
           - spotify
+          - spotify-action
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.robertp.litetune
