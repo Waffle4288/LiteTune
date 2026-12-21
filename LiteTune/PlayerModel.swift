@@ -1,0 +1,178 @@
+import Foundation
+import SwiftUI
+
+enum TrackSource: Hashable {
+    case liked
+    case playlist(SPlaylist)
+
+    var title: String {
+        switch self {
+        case .liked: return "Liked Songs"
+        case .playlist(let p): return p.name
+        }
+    }
+}
+
+@MainActor
+final class PlayerModel: ObservableObject {
+    let api: SpotifyAPI
+
+    @Published private(set) var state: PlaybackState?
+    @Published private(set) var fetchedAt = Date()
+    @Published private(set) var devices: [SDevice] = []
+    @Published private(set) var lyrics: Lyrics = .none
+    @Published var showDevicePicker = false
+    @Published var errorMessage: String?
+
+    private var pollTask: Task<Void, Never>?
+    private var lyricsURI: String?
+    private var lyricsTask: Task<Void, Never>?
+
+    init(api: SpotifyAPI) { self.api = api }
+
+    // MARK: Polling (light: one request every 4 s, only while the app is open)
+
+    func startPolling() {
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
+    }
+
+    func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    func refresh() async {
+        guard let newState = try? await api.playbackState() else {
+            if (try? await api.playbackState()) == nil { state = nil }
+            return
+        }
+        state = newState
+        fetchedAt = Date()
+        if let item = newState.item, item.uri != lyricsURI { loadLyrics(for: item) }
+    }
+
+    /// Current position, moved forward locally between polls so the UI stays smooth.
+    func progress(at date: Date) -> Int {
+        guard let state else { return 0 }
+        let base = state.progress_ms ?? 0
+        let value = state.is_playing ? base + Int(date.timeIntervalSince(fetchedAt) * 1000) : base
+        return min(value, state.item?.duration_ms ?? value)
+    }
+
+    // MARK: Controls
+
+    func togglePlay() {
+        guard var s = state else { openDevicePicker(); return }
+        let wasPlaying = s.is_playing
+        s.progress_ms = progress(at: Date())
+        s.is_playing.toggle()
+        state = s
+        fetchedAt = Date()
+        run { wasPlaying ? try await self.api.pause() : try await self.api.resume() }
+    }
+
+    func next() { run { try await self.api.next() } }
+    func previous() { run { try await self.api.previous() } }
+
+    func seek(to ms: Int) {
+        if var s = state {
+            s.progress_ms = ms
+            state = s
+            fetchedAt = Date()
+        }
+        run { try await self.api.seek(to: ms) }
+    }
+
+    func toggleShuffle() {
+        let on = !(state?.shuffle_state ?? false)
+        state?.shuffle_state = on
+        run { try await self.api.setShuffle(on) }
+    }
+
+    func cycleRepeat() {
+        let next: String
+        switch state?.repeat_state ?? "off" {
+        case "off": next = "context"
+        case "context": next = "track"
+        default: next = "off"
+        }
+        state?.repeat_state = next
+        run { try await self.api.setRepeat(next) }
+    }
+
+    func setVolume(_ percent: Int) { run { try await self.api.setVolume(percent) } }
+
+    func play(source: TrackSource, tracks: [STrack], index: Int) {
+        switch source {
+        case .playlist(let playlist):
+            run { try await self.api.play(contextURI: playlist.uri, offsetPosition: index) }
+        case .liked:
+            let uris = Array(tracks[index...].prefix(100)).map(\.uri)
+            run { try await self.api.play(uris: uris) }
+        }
+    }
+
+    func play(track: STrack) {
+        if let albumURI = track.album?.uri {
+            run { try await self.api.play(contextURI: albumURI, offsetURI: track.uri) }
+        } else {
+            run { try await self.api.play(uris: [track.uri]) }
+        }
+    }
+
+    func play(playlist: SPlaylist) {
+        run { try await self.api.play(contextURI: playlist.uri) }
+    }
+
+    // MARK: Devices
+
+    func openDevicePicker() {
+        showDevicePicker = true
+        Task { await loadDevices() }
+    }
+
+    func loadDevices() async {
+        do { devices = try await api.devices() }
+        catch { errorMessage = error.localizedDescription }
+    }
+
+    func transfer(to device: SDevice) {
+        guard let id = device.id else { return }
+        run { try await self.api.transfer(to: id) }
+    }
+
+    /// Runs a command, then re-syncs. "No active device" opens the device picker instead of an error.
+    private func run(_ action: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await action()
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                await refresh()
+            } catch APIError.http(404, _) {
+                openDevicePicker()
+            } catch {
+                errorMessage = error.localizedDescription
+                await refresh()
+            }
+        }
+    }
+
+    // MARK: Lyrics
+
+    private func loadLyrics(for track: STrack) {
+        lyricsURI = track.uri
+        lyricsTask?.cancel()
+        lyrics = .loading
+        lyricsTask = Task { [weak self] in
+            let result = await LyricsService.fetch(track: track)
+            guard !Task.isCancelled, let self, self.lyricsURI == track.uri else { return }
+            self.lyrics = result
+        }
+    }
+}
