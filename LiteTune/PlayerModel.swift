@@ -24,6 +24,12 @@ final class PlayerModel: ObservableObject {
     @Published var showDevicePicker = false
     @Published var errorMessage: String?
 
+    /// Set by the app: wakes the Spotify app on this iPhone, starting the given URI ("" = last song).
+    var wakeSpotify: ((String) -> Void)?
+    /// A command that failed because Spotify wasn't running; retried when you come back to LiteTune.
+    private var pendingAction: (() async throws -> Void)?
+    private var pendingSince = Date.distantPast
+
     private var pollTask: Task<Void, Never>?
     private var lyricsURI: String?
     private var lyricsTask: Task<Void, Never>?
@@ -74,7 +80,7 @@ final class PlayerModel: ObservableObject {
         s.is_playing.toggle()
         state = s
         fetchedAt = Date()
-        run { wasPlaying ? try await self.api.pause() : try await self.api.resume() }
+        run(wake: wasPlaying ? nil : "") { wasPlaying ? try await self.api.pause() : try await self.api.resume() }
     }
 
     func next() { run { try await self.api.next() } }
@@ -111,23 +117,35 @@ final class PlayerModel: ObservableObject {
     func play(source: TrackSource, tracks: [STrack], index: Int) {
         switch source {
         case .playlist(let playlist):
-            run { try await self.api.play(contextURI: playlist.uri, offsetPosition: index) }
+            run(wake: tracks[index].uri) { try await self.api.play(contextURI: playlist.uri, offsetPosition: index) }
         case .liked:
             let uris = Array(tracks[index...].prefix(100)).map(\.uri)
-            run { try await self.api.play(uris: uris) }
+            run(wake: uris.first ?? "") { try await self.api.play(uris: uris) }
         }
     }
 
     func play(track: STrack) {
         if let albumURI = track.album?.uri {
-            run { try await self.api.play(contextURI: albumURI, offsetURI: track.uri) }
+            run(wake: track.uri) { try await self.api.play(contextURI: albumURI, offsetURI: track.uri) }
         } else {
-            run { try await self.api.play(uris: [track.uri]) }
+            run(wake: track.uri) { try await self.api.play(uris: [track.uri]) }
         }
     }
 
     func play(playlist: SPlaylist) {
-        run { try await self.api.play(contextURI: playlist.uri) }
+        run(wake: playlist.uri) { try await self.api.play(contextURI: playlist.uri) }
+    }
+
+    /// Called when LiteTune comes back to the front.
+    func retryPendingIfNeeded() {
+        guard let action = pendingAction, Date().timeIntervalSince(pendingSince) < 90 else { return }
+        pendingAction = nil
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)   // give Spotify a moment to appear as a device
+            try? await action()
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            await refresh()
+        }
     }
 
     // MARK: Devices
@@ -147,15 +165,23 @@ final class PlayerModel: ObservableObject {
         run { try await self.api.transfer(to: id) }
     }
 
-    /// Runs a command, then re-syncs. "No active device" opens the device picker instead of an error.
-    private func run(_ action: @escaping () async throws -> Void) {
+    /// Runs a command, then re-syncs.
+    /// "No active device" means Spotify isn't running: if the command was a request to play (`wake` set),
+    /// Spotify is started on this iPhone with that song, and the exact command is retried when you return.
+    private func run(wake: String? = nil, _ action: @escaping () async throws -> Void) {
         Task {
             do {
                 try await action()
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 await refresh()
             } catch APIError.http(404, _) {
-                openDevicePicker()
+                if let uri = wake, let wakeSpotify {
+                    pendingAction = action
+                    pendingSince = Date()
+                    wakeSpotify(uri)
+                } else {
+                    openDevicePicker()
+                }
             } catch {
                 errorMessage = error.localizedDescription
                 await refresh()

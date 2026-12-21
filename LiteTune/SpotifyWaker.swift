@@ -7,7 +7,7 @@ import UIKit
 @MainActor
 final class SpotifyWaker: NSObject, ObservableObject {
     @Published var autoStart: Bool {
-        didSet { UserDefaults.standard.set(autoStart, forKey: "autoStartSpotify") }
+        didSet { UserDefaults.standard.set(autoStart, forKey: "resumeOnOpen") }
     }
     /// Plain-English result of the last attempt, shown in Settings so problems are easy to report.
     @Published private(set) var status = "Not tried yet."
@@ -16,7 +16,7 @@ final class SpotifyWaker: NSObject, ObservableObject {
     private var lastWake = Date.distantPast
 
     override init() {
-        autoStart = UserDefaults.standard.object(forKey: "autoStartSpotify") as? Bool ?? true
+        autoStart = UserDefaults.standard.bool(forKey: "resumeOnOpen")   // off unless you turn it on
         super.init()
     }
 
@@ -35,14 +35,14 @@ final class SpotifyWaker: NSObject, ObservableObject {
         wake(clientID: clientID)
     }
 
-    func wake(clientID: String) {
+    func wake(clientID: String, playURI: String = "") {
         lastWake = Date()
         guard let redirect = URL(string: SpotifyAuth.redirectURI) else { return }
         let configuration = SPTConfiguration(clientID: clientID, redirectURL: redirect)
         let remote = SPTAppRemote(configuration: configuration, logLevel: .debug)
         appRemote = remote
         status = "Asking Spotify to start…"
-        remote.authorizeAndPlayURI("") { [weak self] installed in
+        remote.authorizeAndPlayURI(playURI) { [weak self] installed in
             Task { @MainActor in
                 guard let self else { return }
                 if installed {

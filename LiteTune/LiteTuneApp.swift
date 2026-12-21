@@ -78,9 +78,19 @@ struct MainTabs: View {
         } message: {
             Text(player.errorMessage ?? "")
         }
-        .onAppear { player.startPolling() }
+        .onAppear {
+            let waker = waker
+            let auth = auth
+            player.wakeSpotify = { uri in waker.wake(clientID: auth.clientID, playURI: uri) }
+            player.startPolling()
+        }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { player.startPolling() } else { player.stopPolling() }
+            if phase == .active {
+                player.startPolling()
+                player.retryPendingIfNeeded()
+            } else {
+                player.stopPolling()
+            }
         }
         .task(id: scenePhase) {
             // Opening LiteTune quietly starts Spotify if nothing is playing yet.
