@@ -59,6 +59,7 @@ struct SettingsView: View {
     @EnvironmentObject var auth: SpotifyAuth
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
+    @EnvironmentObject var waker: SpotifyWaker
     @Environment(\.openURL) private var openURL
     @State private var pickerItem: PhotosPickerItem?
 
@@ -82,11 +83,14 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Playback") {
+                Section {
+                    Toggle("Start Spotify when LiteTune opens", isOn: $waker.autoStart)
+                    Button("Start Spotify now") { waker.wake(clientID: auth.clientID) }
                     Button("Choose device") { player.openDevicePicker() }
-                    Button("Open Spotify on this iPhone") {
-                        if let url = URL(string: "spotify:") { openURL(url) }
-                    }
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text("If nothing is playing, Spotify flashes open for a second, resumes your last song, and jumps back here.")
                 }
 
                 Section("Account") {

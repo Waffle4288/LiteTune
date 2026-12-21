@@ -5,6 +5,7 @@ struct LiteTuneApp: App {
     @StateObject private var auth: SpotifyAuth
     @StateObject private var player: PlayerModel
     @StateObject private var background = BackgroundStore()
+    @StateObject private var waker = SpotifyWaker()
 
     init() {
         let auth = SpotifyAuth()
@@ -18,7 +19,9 @@ struct LiteTuneApp: App {
                 .environmentObject(auth)
                 .environmentObject(player)
                 .environmentObject(background)
+                .environmentObject(waker)
                 .preferredColorScheme(.dark)
+                .onOpenURL { url in waker.handle(url) }
         }
     }
 }
@@ -36,6 +39,8 @@ struct RootView: View {
 }
 
 struct MainTabs: View {
+    @EnvironmentObject var auth: SpotifyAuth
+    @EnvironmentObject var waker: SpotifyWaker
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
     @Environment(\.scenePhase) private var scenePhase
@@ -67,6 +72,10 @@ struct MainTabs: View {
         .onAppear { player.startPolling() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { player.startPolling() } else { player.stopPolling() }
+        }
+        .task(id: scenePhase) {
+            // Opening LiteTune quietly starts Spotify if nothing is playing yet.
+            if scenePhase == .active { await waker.wakeIfNeeded(player: player, clientID: auth.clientID) }
         }
     }
 }
