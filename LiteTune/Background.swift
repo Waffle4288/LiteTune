@@ -42,6 +42,7 @@ final class BackgroundStore: ObservableObject {
 
 struct BackgroundView: View {
     @EnvironmentObject var background: BackgroundStore
+    @EnvironmentObject var theme: ThemeStore
 
     var body: some View {
         GeometryReader { geo in
@@ -55,7 +56,7 @@ struct BackgroundView: View {
                         .blur(radius: background.blur, opaque: true)
                 } else {
                     LinearGradient(
-                        colors: [Color(red: 0.16, green: 0.10, blue: 0.28), Color(red: 0.04, green: 0.04, blue: 0.08)],
+                        colors: [theme.gradientTop, theme.gradientBottom],
                         startPoint: .top, endPoint: .bottom
                     )
                 }

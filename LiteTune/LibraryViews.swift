@@ -3,6 +3,7 @@ import SwiftUI
 struct TrackRow: View {
     let track: STrack
     let isCurrent: Bool
+    @EnvironmentObject var theme: ThemeStore
 
     var body: some View {
         HStack(spacing: 12) {
@@ -10,7 +11,7 @@ struct TrackRow: View {
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.name)
-                    .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
+                    .foregroundStyle(isCurrent ? theme.accent : Color.primary)
                     .lineLimit(1)
                 Text(track.subtitle)
                     .font(.subheadline)
@@ -45,6 +46,7 @@ struct PlaylistRow: View {
 
 struct LibraryView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var theme: ThemeStore
     @State private var playlists: [SPlaylist] = []
     @State private var loading = false
 
@@ -56,7 +58,7 @@ struct LibraryView: View {
                         Image(systemName: "heart.fill")
                             .font(.title3)
                             .frame(width: 50, height: 50)
-                            .background(Color.accentColor.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                            .background(theme.accent.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
                         Text("Liked Songs")
                     }
                 }

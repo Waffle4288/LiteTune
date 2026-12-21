@@ -6,6 +6,7 @@ struct LiteTuneApp: App {
     @StateObject private var player: PlayerModel
     @StateObject private var background = BackgroundStore()
     @StateObject private var waker = SpotifyWaker()
+    @StateObject private var theme = ThemeStore()
 
     init() {
         let auth = SpotifyAuth()
@@ -20,6 +21,7 @@ struct LiteTuneApp: App {
                 .environmentObject(player)
                 .environmentObject(background)
                 .environmentObject(waker)
+                .environmentObject(theme)
                 .preferredColorScheme(.dark)
                 .onOpenURL { url in waker.handle(url) }
         }
@@ -28,13 +30,17 @@ struct LiteTuneApp: App {
 
 struct RootView: View {
     @EnvironmentObject var auth: SpotifyAuth
+    @EnvironmentObject var theme: ThemeStore
 
     var body: some View {
-        if auth.isLoggedIn && !auth.clientID.isEmpty {
-            MainTabs()
-        } else {
-            SetupView()
+        Group {
+            if auth.isLoggedIn && !auth.clientID.isEmpty {
+                MainTabs()
+            } else {
+                SetupView()
+            }
         }
+        .themed(theme)
     }
 }
 
@@ -43,6 +49,7 @@ struct MainTabs: View {
     @EnvironmentObject var waker: SpotifyWaker
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
+    @EnvironmentObject var theme: ThemeStore
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -60,6 +67,8 @@ struct MainTabs: View {
             DevicePickerView()
                 .environmentObject(player)
                 .environmentObject(background)
+                .environmentObject(theme)
+                .themed(theme)
         }
         .alert("Spotify", isPresented: Binding(
             get: { player.errorMessage != nil },

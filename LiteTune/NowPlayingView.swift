@@ -3,6 +3,7 @@ import SwiftUI
 struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
+    @EnvironmentObject var theme: ThemeStore
     @Environment(\.openURL) private var openURL
     @State private var scrubbing: Double?
     @State private var volume: Double?
@@ -35,6 +36,8 @@ struct NowPlayingView: View {
                 LyricsView()
                     .environmentObject(player)
                     .environmentObject(background)
+                    .environmentObject(theme)
+                    .themed(theme)
             }
         }
     }
@@ -109,7 +112,7 @@ struct NowPlayingView: View {
         return HStack(spacing: 34) {
             Button { player.toggleShuffle() } label: {
                 Image(systemName: "shuffle")
-                    .foregroundStyle(shuffle ? Color.accentColor : Color.primary)
+                    .foregroundStyle(shuffle ? theme.accent : Color.primary)
             }
             Button { player.previous() } label: { Image(systemName: "backward.fill") }
             Button { player.togglePlay() } label: {
@@ -119,7 +122,7 @@ struct NowPlayingView: View {
             Button { player.next() } label: { Image(systemName: "forward.fill") }
             Button { player.cycleRepeat() } label: {
                 Image(systemName: repeatMode == "track" ? "repeat.1" : "repeat")
-                    .foregroundStyle(repeatMode == "off" ? Color.primary : Color.accentColor)
+                    .foregroundStyle(repeatMode == "off" ? Color.primary : theme.accent)
             }
         }
         .font(.title2)
@@ -147,6 +150,7 @@ struct NowPlayingView: View {
 
 struct LyricsView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var theme: ThemeStore
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -191,12 +195,13 @@ struct LyricsView: View {
                 let index = LyricsService.currentIndex(lines, at: player.progress(at: context.date) + 300)
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: theme.lyricsCentered ? .center : .leading, spacing: 18) {
                             ForEach(lines.indices, id: \.self) { i in
                                 Text(lines[i].text.isEmpty ? "♪" : lines[i].text)
-                                    .font(.system(size: 28, weight: .bold))
-                                    .foregroundStyle(i == index ? Color.white : Color.white.opacity(0.35))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .font(.system(size: theme.lyricSize, weight: .bold, design: theme.design))
+                                    .foregroundStyle(i == index ? theme.lyricActive : theme.lyricInactive)
+                                    .multilineTextAlignment(theme.lyricsCentered ? .center : .leading)
+                                    .frame(maxWidth: .infinity, alignment: theme.lyricsCentered ? .center : .leading)
                                     .id(i)
                                     .onTapGesture { player.seek(to: lines[i].time) }
                             }
@@ -216,8 +221,10 @@ struct LyricsView: View {
         case .plain(let text):
             ScrollView(showsIndicators: false) {
                 Text(text)
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: theme.lyricSize * 0.75, weight: .bold, design: theme.design))
+                    .foregroundStyle(theme.lyricActive)
+                    .multilineTextAlignment(theme.lyricsCentered ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: theme.lyricsCentered ? .center : .leading)
                     .padding(28)
             }
         case .loading:

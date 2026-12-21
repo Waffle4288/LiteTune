@@ -60,6 +60,7 @@ struct SettingsView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
     @EnvironmentObject var waker: SpotifyWaker
+    @EnvironmentObject var theme: ThemeStore
     @Environment(\.openURL) private var openURL
     @State private var pickerItem: PhotosPickerItem?
 
@@ -83,6 +84,8 @@ struct SettingsView: View {
                     }
                 }
 
+                ThemeSettingsSection()
+
                 Section {
                     Toggle("Start Spotify when LiteTune opens", isOn: $waker.autoStart)
                     Button("Start Spotify now") { waker.wake(clientID: auth.clientID) }
@@ -90,7 +93,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Playback")
                 } footer: {
-                    Text("If nothing is playing, Spotify flashes open for a second, resumes your last song, and jumps back here.")
+                    Text("If nothing is playing, Spotify flashes open for a second, resumes your last song, and jumps back here.\n\nLast attempt: \(waker.status)")
                 }
 
                 Section("Account") {
@@ -122,6 +125,7 @@ struct SettingsView: View {
 
 struct DevicePickerView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var theme: ThemeStore
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
 
@@ -144,7 +148,7 @@ struct DevicePickerView: View {
                                     Text(device.type).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if device.is_active { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                                if device.is_active { Image(systemName: "checkmark").foregroundStyle(theme.accent) }
                             }
                         }
                         .disabled(device.id == nil)
