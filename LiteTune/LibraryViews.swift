@@ -85,7 +85,7 @@ struct LibraryView: View {
         loading = true
         defer { loading = false }
         do { playlists = try await player.api.myPlaylists() }
-        catch { player.errorMessage = error.localizedDescription }
+        catch { player.report(error) }
     }
 }
 
@@ -134,7 +134,7 @@ struct TrackListView: View {
             case .playlist(let p): tracks = try await player.api.playlistTracks(p.id)
             }
         } catch {
-            player.errorMessage = error.localizedDescription
+            player.report(error)
         }
     }
 }
@@ -188,10 +188,11 @@ struct SearchView: View {
         guard !text.isEmpty else { tracks = []; playlists = []; return }
         do {
             let result = try await player.api.search(text)
+            guard !Task.isCancelled else { return }   // you've typed more since; a newer search is coming
             tracks = result.tracks
             playlists = result.playlists
         } catch {
-            player.errorMessage = error.localizedDescription
+            player.report(error)
         }
     }
 }

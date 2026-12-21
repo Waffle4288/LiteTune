@@ -36,6 +36,14 @@ final class PlayerModel: ObservableObject {
 
     init(api: SpotifyAPI) { self.api = api }
 
+    /// Shows an error popup, except for "cancelled" requests. Those happen normally,
+    /// e.g. when you keep typing in Search and the previous search is thrown away.
+    func report(_ error: Error) {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
+        if (error as NSError).domain == NSURLErrorDomain && (error as NSError).code == NSURLErrorCancelled { return }
+        errorMessage = error.localizedDescription
+    }
+
     // MARK: Polling (light: one request every 4 s, only while the app is open)
 
     func startPolling() {
@@ -192,7 +200,7 @@ final class PlayerModel: ObservableObject {
 
     func loadDevices() async {
         do { devices = try await api.devices() }
-        catch { errorMessage = error.localizedDescription }
+        catch { report(error) }
     }
 
     func transfer(to device: SDevice) {
@@ -221,7 +229,7 @@ final class PlayerModel: ObservableObject {
                 } else if case APIError.http(404, _) = error {
                     openDevicePicker()
                 } else {
-                    errorMessage = error.localizedDescription
+                    report(error)
                     await refresh()
                 }
             }
