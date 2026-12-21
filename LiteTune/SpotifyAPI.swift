@@ -209,8 +209,8 @@ final class SpotifyAPI {
         try await request("PUT", "me/player/volume", query: [URLQueryItem(name: "volume_percent", value: String(percent))])
     }
 
-    func transfer(to deviceID: String) async throws {
-        try await request("PUT", "me/player", body: ["device_ids": [deviceID], "play": true])
+    func transfer(to deviceID: String, play: Bool = true) async throws {
+        try await request("PUT", "me/player", body: ["device_ids": [deviceID], "play": play])
     }
 
     // MARK: Library

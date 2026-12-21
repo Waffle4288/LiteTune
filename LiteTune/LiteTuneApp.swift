@@ -81,7 +81,12 @@ struct MainTabs: View {
         .onAppear {
             let waker = waker
             let auth = auth
-            player.wakeSpotify = { uri in waker.wake(clientID: auth.clientID, playURI: uri) }
+            let player = player
+            player.wakeSpotify = { uri in
+                waker.wake(clientID: auth.clientID, playURI: uri)
+                // The SDK starts the music itself; the simple method needs LiteTune to do it.
+                if waker.method != "sdk" { player.autoPlayAfterWake() }
+            }
             player.startPolling()
         }
         .onChange(of: scenePhase) { phase in

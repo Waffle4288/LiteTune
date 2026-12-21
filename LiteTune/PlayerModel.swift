@@ -139,6 +139,38 @@ final class PlayerModel: ObservableObject {
         run(wake: playlist.uri) { try await self.api.play(contextURI: playlist.uri) }
     }
 
+    /// After Spotify has been opened, LiteTune keeps running in the background for up to ~25 s,
+    /// waits for this iPhone to show up as a Spotify device, and starts the music there by itself,
+    /// so you don't have to press play inside Spotify.
+    func autoPlayAfterWake() {
+        var taskID = UIBackgroundTaskIdentifier.invalid
+        taskID = UIApplication.shared.beginBackgroundTask(withName: "StartSpotify") {
+            UIApplication.shared.endBackgroundTask(taskID)
+            taskID = .invalid
+        }
+        Task {
+            defer {
+                if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
+            }
+            for _ in 0..<25 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let devices = try? await api.devices() else { continue }
+                guard let phone = devices.first(where: { $0.type == "Smartphone" && $0.id != nil }),
+                      let id = phone.id else { continue }
+                if let action = pendingAction {
+                    pendingAction = nil
+                    try? await api.transfer(to: id, play: false)
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    try? await action()
+                } else if (try? await api.playbackState())?.is_playing != true {
+                    try? await api.transfer(to: id, play: true)
+                }
+                await refresh()
+                return
+            }
+        }
+    }
+
     /// Called when LiteTune comes back to the front.
     func retryPendingIfNeeded() {
         guard let action = pendingAction, Date().timeIntervalSince(pendingSince) < 90 else { return }
