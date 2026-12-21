@@ -4,7 +4,7 @@ struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var background: BackgroundStore
     @EnvironmentObject var theme: ThemeStore
-    @Environment(\.openURL) private var openURL
+    @EnvironmentObject var waker: SpotifyWaker
     @State private var scrubbing: Double?
     @State private var volume: Double?
     @State private var showLyrics = false
@@ -142,6 +142,10 @@ struct NowPlayingView: View {
                 .buttonStyle(.borderedProminent)
             Button("Start Spotify on this iPhone") { player.startSpotifyHere() }
                 .buttonStyle(.bordered)
+            Text(waker.status)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
     }
 }

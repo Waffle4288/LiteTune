@@ -87,13 +87,17 @@ struct SettingsView: View {
                 ThemeSettingsSection()
 
                 Section {
+                    Picker("Start Spotify using", selection: $waker.method) {
+                        Text("Simple (LiveContainer)").tag("simple")
+                        Text("Spotify SDK (auto-return)").tag("sdk")
+                    }
                     Toggle("Resume music when LiteTune opens", isOn: $waker.autoStart)
                     Button("Start Spotify now") { waker.wake(clientID: auth.clientID) }
                     Button("Choose device") { player.openDevicePicker() }
                 } header: {
                     Text("Playback")
                 } footer: {
-                    Text("Spotify only opens when you press play or pick a song and it isn't already running. If LiteTune runs inside LiveContainer, swipe back to it afterwards; installed directly with SideStore, it returns on its own.\n\nLast attempt: \(waker.status)")
+                    Text("Spotify only opens when you press play or pick a song and it isn't already running. Use Simple inside LiveContainer (swipe back afterwards). The SDK method returns on its own, but only when LiteTune is installed directly with SideStore.\n\nLast attempt: \(waker.status)")
                 }
 
                 Section("Account") {
