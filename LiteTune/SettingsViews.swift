@@ -106,7 +106,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("Lyrics come from LRCLIB, a free community lyrics database. Music plays through the Spotify app or one of your Spotify Connect devices.")
+                    Text("Lyrics come from LRCLIB, a free community lyrics database. Music plays through the Spotify app or one of your Spotify Connect devices.\n\nLiteTune build 8")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

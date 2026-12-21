@@ -22,7 +22,13 @@ final class PlayerModel: ObservableObject {
     @Published private(set) var devices: [SDevice] = []
     @Published private(set) var lyrics: Lyrics = .none
     @Published var showDevicePicker = false
-    @Published var errorMessage: String?
+    /// Error popup text. Anything that is just a "cancelled" request is dropped here,
+    /// whichever part of the app it came from, so that popup can never appear.
+    @Published var errorMessage: String? {
+        didSet {
+            if let message = errorMessage, message.lowercased().contains("cancel") { errorMessage = nil }
+        }
+    }
 
     /// Set by the app: wakes the Spotify app on this iPhone, starting the given URI ("" = last song).
     var wakeSpotify: ((String) -> Void)?
@@ -41,6 +47,7 @@ final class PlayerModel: ObservableObject {
     func report(_ error: Error) {
         if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
         if (error as NSError).domain == NSURLErrorDomain && (error as NSError).code == NSURLErrorCancelled { return }
+        if error.localizedDescription.lowercased().contains("cancel") { return }
         errorMessage = error.localizedDescription
     }
 
